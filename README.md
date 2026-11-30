@@ -123,9 +123,11 @@ la disinstallazione ripristina solo quelle modifiche.
   (visto con Podman 4.x su Ubuntu 24.04 e con il 5.7 di Ubuntu 26.04), mentre compose usa `unless-stopped`: senza
   rimedio nessun container ripartiva. Lo script aggiunge un drop-in utente
   (`~/.config/systemd/user/podman-restart.service.d/unless-stopped.conf`, marcato, tolto dalla disinstallazione) che
-  aggiunge `--filter restart-policy=unless-stopped` al comando di serie; se l'unita' lo fa gia' non tocca nulla. I container
-  fermati a mano con `unless-stopped` ripartono comunque al riavvio, come con `always`. Con Docker rootless ci pensa il
-  daemon utente (`docker.service`).
+  aggiunge `--filter restart-policy=unless-stopped` al comando di serie. Se l'unita' avvia gia' i container
+  `unless-stopped` non tocca nulla: succede quando il filtro e' esplicito oppure quando l'unita' usa
+  `--filter should-start-on-boot=true` (AlmaLinux 10.2 con Podman 5.8.2: dopo un riavvio vero i container compose sono
+  ripartiti senza drop-in). Con il drop-in, i container fermati a mano con `unless-stopped` ripartono comunque al
+  riavvio, come con `always`. Con Docker rootless ci pensa il daemon utente (`docker.service`).
 - Per testare altre distro in `--dry-run` si puo' usare `OS_RELEASE_FILE=/percorso/os-release`.
 
 ## Verifica dello script

@@ -727,7 +727,8 @@ ip6table_nat"
 # =============================================================================
 # L'unita' podman-restart.service di serie avvia SOLO i container con restart policy "always"
 # (`podman start --all --filter restart-policy=always`), ma compose usa "unless-stopped": dopo un riavvio della
-# macchina nessun container ripartiva (visto su Ubuntu 26.04 con Podman 5.7). Un drop-in utente aggiunge il filtro
+# macchina nessun container ripartiva (visto su Ubuntu 26.04 con Podman 5.7; le versioni piu' recenti usano invece
+# `should-start-on-boot=true`, che li include gia': in quel caso non si tocca nulla). Un drop-in utente aggiunge il filtro
 # "unless-stopped" (filtri della stessa chiave: valgono in OR). Il file ha un marcatore: in disinstallazione si
 # toglie solo se e' nostro.
 PODMAN_RESTART_DROPIN_MARK="# Creato da rootless-container-setup"
@@ -738,12 +739,19 @@ podman_restart_exec_line() {
   systemctl --user cat podman-restart.service 2>/dev/null | grep '^ExecStart=.' | tail -1 || true
 }
 
+# Il comando avvia gia' anche i container "unless-stopped"? Si': con il filtro esplicito (il nostro drop-in) oppure con
+# `--filter should-start-on-boot=true`, che le versioni piu' recenti di Podman usano nell'unita' di serie (visto su
+# AlmaLinux 10.2 con Podman 5.8.2: dopo un riavvio vero i container compose sono ripartiti senza drop-in).
+podman_restart_covers_unless_stopped() {
+  [[ $1 == *restart-policy=unless-stopped* || $1 == *should-start-on-boot=true* ]]
+}
+
 setup_podman_restart_dropin() {
   local f exec_line
   f=$(podman_restart_dropin_file)
   exec_line=$(podman_restart_exec_line)
   [[ -n $exec_line ]] || return 0
-  if [[ $exec_line == *restart-policy=unless-stopped* ]]; then
+  if podman_restart_covers_unless_stopped "$exec_line"; then
     log_info "podman-restart.service avvia gia' anche i container con restart policy 'unless-stopped'."
     return 0
   fi
@@ -986,7 +994,7 @@ summary_podman() {
 
   v=$(user_unit_state podman-restart.service)
   if [[ $v == enabled ]]; then
-    if [[ $(podman_restart_exec_line) == *restart-policy=unless-stopped* ]]; then
+    if podman_restart_covers_unless_stopped "$(podman_restart_exec_line)"; then
       summary_row ok "podman-restart.service" "enabled: ripartono i container 'always' e 'unless-stopped'"
     else
       summary_row warn "podman-restart.service" "enabled ma solo 'always': i container compose ('unless-stopped') non ripartono"
